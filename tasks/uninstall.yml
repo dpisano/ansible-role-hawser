@@ -19,6 +19,7 @@
     - /etc/systemd/system/hawser.service
     - "{{ hawser_install_dir }}/hawser"
     - "{{ hawser_config_dir }}"
+    - "{{ hawser_docker_config_dir }}"
   notify: Reload systemd
 
 # hawser_stacks_dir is left alone: it holds the user's compose stacks.

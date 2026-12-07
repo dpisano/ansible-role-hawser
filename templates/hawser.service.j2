@@ -12,13 +12,16 @@ ExecStart={{ hawser_install_dir }}/hawser
 Restart=always
 RestartSec=10
 EnvironmentFile={{ hawser_config_dir }}/config
+# The Docker CLI's config dir (buildx state for compose builds); /root is read-only here.
+Environment=DOCKER_CONFIG={{ hawser_docker_config_dir }}
 
 # Hawser drives the Docker socket and compose, so it cannot drop privileges
 # or NoNewPrivileges; the filesystem is still locked down.
 NoNewPrivileges=false
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths={{ hawser_docker_socket }} {{ hawser_stacks_dir }}
+PrivateTmp=true
+ReadWritePaths={{ hawser_docker_socket }} {{ hawser_stacks_dir }} {{ hawser_docker_config_dir }}
 
 [Install]
 WantedBy=multi-user.target

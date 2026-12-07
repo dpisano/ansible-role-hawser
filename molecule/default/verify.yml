@@ -34,6 +34,26 @@
       ansible.builtin.assert:
         that: cfg.stat.mode == '0600'
 
+    - name: Read the agent's environment
+      ansible.builtin.command: systemctl show hawser --property=Environment --value
+      register: hawser_env
+      changed_when: false
+
+    - name: Assert DOCKER_CONFIG points at a writable directory
+      ansible.builtin.assert:
+        that: "'DOCKER_CONFIG=/var/lib/hawser/docker' in hawser_env.stdout"
+
+    - name: Check the Docker config directory
+      ansible.builtin.stat:
+        path: /var/lib/hawser/docker
+      register: dcfg
+
+    - name: Assert it exists and is private
+      ansible.builtin.assert:
+        that:
+          - dcfg.stat.isdir
+          - dcfg.stat.mode == '0700'
+
     - name: Hit the health endpoint
       ansible.builtin.uri:
         url: http://127.0.0.1:2376/_hawser/health

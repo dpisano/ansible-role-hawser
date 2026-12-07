@@ -24,8 +24,8 @@ What it does
      bumping `hawser_version` (or re-running with `latest`) is the update path.
   4. Writes `/etc/hawser/config` (mode 0600) and the systemd unit, restarts
      the service on change, and waits for `/_hawser/health`.
-- `hawser_state: absent` stops and removes the service, binary and
-  `/etc/hawser`. The stacks directory is left in place.
+- `hawser_state: absent` stops and removes the service, binary,
+  `/etc/hawser` and the agent's Docker config directory. The stacks directory is left in place.
 
 Modes
 -----
@@ -51,6 +51,7 @@ See `defaults/main.yml` for the full list. The important ones:
 | `hawser_tls_cert`, `hawser_tls_key` | Standard-mode TLS, paths on the host |
 | `hawser_ca_cert`, `hawser_tls_skip_verify` | Edge-mode TLS to Dockhand |
 | `hawser_stacks_dir` | Compose stacks directory (default `/data/stacks`) |
+| `hawser_docker_config_dir` | Writable `DOCKER_CONFIG` for the agent, needed by stacks that build images (default `/var/lib/hawser/docker`) |
 | `hawser_extra_config` | Extra `KEY: value` pairs for the config file |
 | `hawser_no_log` | Hide token-handling tasks (default `false`) |
 

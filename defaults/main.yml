@@ -36,6 +36,13 @@ hawser_tls_skip_verify: false
 # Where Dockhand keeps compose stacks on this host. Created by the role.
 hawser_stacks_dir: /data/stacks
 
+# The Docker CLI's config directory for the agent (DOCKER_CONFIG). The unit locks
+# the filesystem down (ProtectHome makes /root read-only), and `docker compose`
+# needs a writable config dir for buildx, so a stack with a `build:` section
+# fails with "mkdir /root/.docker: read-only file system" without it.
+# Created by the role, mode 0700 (it can hold registry credentials).
+hawser_docker_config_dir: /var/lib/hawser/docker
+
 hawser_agent_name: ""
 hawser_log_level: info
 

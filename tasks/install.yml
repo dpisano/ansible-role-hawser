@@ -66,6 +66,14 @@
     - "{{ hawser_config_dir }}"
     - "{{ hawser_stacks_dir }}"
 
+- name: Create the Docker config directory
+  ansible.builtin.file:
+    path: "{{ hawser_docker_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
 - name: Read the installed version marker
   ansible.builtin.slurp:
     src: "{{ hawser_config_dir }}/.installed-version"
