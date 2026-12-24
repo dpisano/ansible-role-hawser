@@ -1,0 +1,57 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  vars:
+    api: http://127.0.0.1:2376
+    api_headers:
+      X-Hawser-Token: molecule-token
+  tasks:
+    - name: Read the service's state
+      ansible.builtin.systemd:
+        name: hawser
+      register: service
+
+    - name: Assert hawser runs as the service account
+      ansible.builtin.assert:
+        that:
+          - service.status.User == 'uosserver'
+          - service.status.ActiveState == 'active'
+
+    - name: Check the stacks directory
+      ansible.builtin.stat:
+        path: /data/stacks
+      register: stacks
+
+    - name: Assert the service account owns it
+      ansible.builtin.assert:
+        that: stacks.stat.pw_name == 'uosserver'
+
+    - name: List the containers through Hawser
+      ansible.builtin.uri:
+        url: "{{ api }}/containers/json"
+        headers: "{{ api_headers }}"
+        return_content: true
+      register: containers
+
+    - name: Assert the service account's container is there
+      ansible.builtin.assert:
+        that: "'/uosserver' in (containers.json | map(attribute='Names') | flatten)"
+
+    - name: Restart the container through Hawser
+      ansible.builtin.uri:
+        url: "{{ api }}/containers/uosserver/restart?t=1"
+        method: POST
+        headers: "{{ api_headers }}"
+        status_code: 204
+
+    - name: Inspect it
+      ansible.builtin.uri:
+        url: "{{ api }}/containers/uosserver/json"
+        headers: "{{ api_headers }}"
+        return_content: true
+      register: container
+
+    - name: Assert it is running again
+      ansible.builtin.assert:
+        that: container.json.State.Running

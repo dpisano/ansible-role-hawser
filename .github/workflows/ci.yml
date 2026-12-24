@@ -42,6 +42,9 @@ jobs:
           - name: geerlingguy/docker-ubuntu2404-ansible:latest
             scenario: default
             image: geerlingguy/docker-ubuntu2404-ansible:latest
+          - name: rootless podman
+            scenario: podman
+            image: geerlingguy/docker-debian13-ansible:latest
           - name: archlinux
             scenario: arch
     steps:

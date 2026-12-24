@@ -8,7 +8,8 @@ a systemd service on Debian/Ubuntu and Arch Linux hosts.
 Rather than piping the upstream `install.sh` into bash, the role downloads the
 release tarball for the host's architecture (amd64, arm64, arm), verifies it
 against the release's `checksums.txt`, and installs the same systemd unit
-upstream ships. Docker must already be installed.
+upstream ships. Docker must already be installed (or Podman, see
+[Rootless Podman](#rootless-podman)).
 
 On Arch Linux the `community.general` collection is required (the `pacman`
 module); the full `ansible` package includes it.
@@ -36,6 +37,28 @@ Modes
   (`wss://<dockhand>/api/hawser/connect`) and `hawser_token`; the agent dials
   out. Consider `hawser_bind_address: 127.0.0.1`.
 
+Rootless Podman
+---------------
+
+Rootless Podman keeps each user's containers separate, so Hawser has to run as
+the user that owns them. Set `hawser_podman_user` and the role:
+
+1. enables lingering for the user, so their systemd instance (and
+   `/run/user/<uid>`) is up from boot without a login;
+2. enables the user's `podman.socket`, Podman's Docker-compatible API;
+3. runs the `hawser` system service as the user, on that socket, and makes
+   them the owner of `hawser_stacks_dir`.
+
+For [UniFi OS Server](https://ui.com), which runs its container as `uosserver`:
+
+    hawser_podman_user: uosserver
+
+The user and Podman must already exist. Deploying stacks also needs
+`docker-compose` (or the Docker CLI with its compose plugin) on the host; add
+it to `hawser_packages` if you want that. Viewing and managing containers
+doesn't. `hawser_state: absent` leaves lingering and the Podman socket on, as
+other services of the user may need them.
+
 Role variables
 --------------
 
@@ -51,6 +74,7 @@ See `defaults/main.yml` for the full list. The important ones:
 | `hawser_tls_cert`, `hawser_tls_key` | Standard-mode TLS, paths on the host |
 | `hawser_ca_cert`, `hawser_tls_skip_verify` | Edge-mode TLS to Dockhand |
 | `hawser_stacks_dir` | Compose stacks directory (default `/data/stacks`) |
+| `hawser_podman_user` | Manage this user's rootless Podman instead of Docker (default empty) |
 | `hawser_extra_config` | Extra `KEY: value` pairs for the config file |
 | `hawser_no_log` | Hide token-handling tasks (default `false`) |
 
@@ -80,3 +104,5 @@ Testing
 
 `molecule test` (Docker driver) installs an older release, updates it, checks
 idempotence and verifies the health endpoint, using a stub Docker API.
+`molecule test -s podman` runs the agent against real rootless Podman and checks
+that it lists and restarts the user's container.

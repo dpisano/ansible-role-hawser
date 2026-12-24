@@ -26,6 +26,12 @@ hawser_port: 2376
 hawser_bind_address: 0.0.0.0
 hawser_docker_socket: /var/run/docker.sock
 
+# Rootless Podman instead of Docker: the user whose containers Hawser manages
+# (e.g. uosserver on a UniFi OS Server host). The agent runs as this user, the
+# role turns on the user's Podman API socket, and hawser_docker_socket is
+# ignored. The user and Podman must already exist. Empty means Docker, as root.
+hawser_podman_user: ""
+
 # Standard-mode TLS: paths on the target host (not copied by this role).
 hawser_tls_cert: ""
 hawser_tls_key: ""

@@ -13,6 +13,16 @@
       hawser_tls_cert / hawser_tls_key is set.
     quiet: true
 
+- name: Use the Docker socket
+  ansible.builtin.set_fact:
+    hawser_socket: "{{ hawser_docker_socket }}"
+  when: hawser_podman_user | length == 0
+
+- name: Set up the rootless Podman socket
+  ansible.builtin.include_tasks:
+    file: podman.yml
+  when: hawser_podman_user | length > 0
+
 - name: Install prerequisites (Debian family)
   ansible.builtin.apt:
     name: "{{ hawser_packages }}"
@@ -55,16 +65,21 @@
     hawser_asset: "hawser_{{ hawser_resolved_version }}_linux_{{ hawser_arch_map[ansible_facts['architecture']] }}.tar.gz"
     hawser_release_url: "https://github.com/{{ hawser_github_repo }}/releases/download/v{{ hawser_resolved_version }}"
 
-- name: Create the config and stacks directories
+- name: Create the config directory
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ hawser_config_dir }}"
     state: directory
     owner: root
     group: root
     mode: "0755"
-  loop:
-    - "{{ hawser_config_dir }}"
-    - "{{ hawser_stacks_dir }}"
+
+- name: Create the stacks directory
+  ansible.builtin.file:
+    path: "{{ hawser_stacks_dir }}"
+    state: directory
+    owner: "{{ hawser_podman_user | default('root', true) }}"
+    group: "{{ hawser_podman_gid if hawser_podman_user | length > 0 else 'root' }}"
+    mode: "0755"
 
 - name: Read the installed version marker
   ansible.builtin.slurp:
