@@ -1,0 +1,28 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  tasks:
+    - name: Refuse a Podman user that does not exist
+      block:
+        - name: Apply the role with an unknown user
+          ansible.builtin.include_role:
+            name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+          vars:
+            hawser_token: molecule-token
+            hawser_podman_user: nobody-here
+        - name: Fail if the guard did not fire
+          ansible.builtin.fail:
+            msg: expected the role to fail for an unknown user
+      rescue:
+        - name: Confirm the guard fired
+          ansible.builtin.assert:
+            that: ansible_failed_task.name == "Assert the Podman user can be used"
+
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+      vars:
+        hawser_token: molecule-token
+        hawser_agent_name: molecule
+        hawser_podman_user: uosserver

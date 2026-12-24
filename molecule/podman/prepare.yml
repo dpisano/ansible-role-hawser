@@ -1,0 +1,55 @@
+---
+- name: Prepare
+  hosts: all
+  become: true
+  tasks:
+    - name: Install Podman
+      ansible.builtin.apt:
+        name:
+          - busybox-static
+          - dbus-user-session
+          - podman
+          - slirp4netns
+          - uidmap
+        state: present
+        update_cache: true
+
+    - name: Create the service account
+      ansible.builtin.user:
+        name: uosserver
+        shell: /usr/sbin/nologin
+
+    - name: Give it subordinate IDs
+      ansible.builtin.copy:
+        dest: "{{ item }}"
+        content: "uosserver:100000:65536\n"
+        mode: "0644"
+      loop:
+        - /etc/subuid
+        - /etc/subgid
+
+    - name: Enable lingering
+      ansible.builtin.command:
+        cmd: loginctl enable-linger uosserver
+        creates: /var/lib/systemd/linger/uosserver
+
+    - name: Start the user's systemd instance
+      ansible.builtin.systemd:
+        name: "user@1000.service"
+        state: started
+
+    # Imported from a local busybox, so no registry is needed.
+    # The lint rule suggests unarchive, which cannot create an archive.
+    - name: Pack a root filesystem for the test image # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: tar -C /usr/bin -cf /var/tmp/rootfs.tar busybox
+        creates: /var/tmp/rootfs.tar
+
+    - name: Run a container as the service account
+      ansible.builtin.command:
+        cmd: "runuser -u uosserver -- env HOME=/home/uosserver XDG_RUNTIME_DIR=/run/user/1000 podman {{ item }}"
+        chdir: /
+      loop:
+        - import /var/tmp/rootfs.tar localhost/busybox
+        - run -d --name uosserver --network none localhost/busybox /busybox sleep 86400
+      changed_when: true

@@ -1,0 +1,27 @@
+---
+# Real rootless Podman, set up like a UniFi OS Server host: a service account
+# with no login shell owns the container and there is no Docker.
+driver:
+  name: docker
+platforms:
+  - name: instance-podman
+    image: "${MOLECULE_IMAGE:-geerlingguy/docker-debian13-ansible:latest}"
+    command: ""
+    pre_build_image: true
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      # Overlay on overlay does not work; keep the image store on a volume.
+      - /home
+provisioner:
+  name: ansible
+  env:
+    # The role is the repository root; make it resolvable by directory name.
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/.."
+  config_options:
+    defaults:
+      interpreter_python: auto_silent
+      callbacks_enabled: profile_tasks
+verifier:
+  name: ansible

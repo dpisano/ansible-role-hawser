@@ -1,0 +1,44 @@
+---
+- name: Look up {{ hawser_podman_user }}
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ hawser_podman_user }}"
+    fail_key: false
+
+- name: Assert the Podman user can be used
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['getent_passwd'][hawser_podman_user] is truthy
+      - ansible_facts['getent_passwd'][hawser_podman_user][1] | int > 0
+    fail_msg: >-
+      hawser_podman_user is {{ hawser_podman_user }}, which does not exist on
+      this host or is root. It must be the user whose rootless Podman
+      containers Hawser should manage.
+    quiet: true
+
+- name: Set the Podman user's IDs and socket
+  ansible.builtin.set_fact:
+    hawser_podman_uid: "{{ ansible_facts['getent_passwd'][hawser_podman_user][1] }}"
+    hawser_podman_gid: "{{ ansible_facts['getent_passwd'][hawser_podman_user][2] }}"
+    hawser_socket: "/run/user/{{ ansible_facts['getent_passwd'][hawser_podman_user][1] }}/podman/podman.sock"
+
+- name: Enable lingering
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ hawser_podman_user }}"
+    creates: "/var/lib/systemd/linger/{{ hawser_podman_user }}"
+
+- name: Start the user's systemd instance
+  ansible.builtin.systemd:
+    name: "user@{{ hawser_podman_uid }}.service"
+    state: started
+
+# runuser rather than become_user: it needs neither sudo nor a login shell,
+# which a minimal LXC and a service account may not have.
+- name: Enable the Podman API socket
+  ansible.builtin.command:
+    cmd: >-
+      runuser -u {{ hawser_podman_user }} --
+      env XDG_RUNTIME_DIR=/run/user/{{ hawser_podman_uid }}
+      systemctl --user enable --now podman.socket
+  register: hawser_podman_socket
+  changed_when: "'Created symlink' in hawser_podman_socket.stderr"

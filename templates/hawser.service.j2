@@ -2,9 +2,16 @@
 [Unit]
 Description=Hawser - Remote Docker Agent for Dockhand
 Documentation=https://github.com/{{ hawser_github_repo }}
+{% if hawser_podman_user | length > 0 %}
+# The user's systemd instance owns the Podman socket and /run/user/{{ hawser_podman_uid }}.
+After=network-online.target user@{{ hawser_podman_uid }}.service
+Wants=network-online.target
+Requires=user@{{ hawser_podman_uid }}.service
+{% else %}
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service
+{% endif %}
 
 [Service]
 Type=simple
@@ -13,12 +20,27 @@ Restart=always
 RestartSec=10
 EnvironmentFile={{ hawser_config_dir }}/config
 
+{% if hawser_podman_user | length > 0 %}
+# Same user as the containers: rootless Podman only shows a user their own.
+User={{ hawser_podman_user }}
+NoNewPrivileges=true
+ProtectSystem=strict
+# Not "true", which would hide the socket in /run/user and the image store in
+# the user's home (read for disk usage).
+ProtectHome=read-only
+# Writable config and temp directories for docker login and compose.
+RuntimeDirectory=hawser
+RuntimeDirectoryMode=0700
+Environment=DOCKER_CONFIG=/run/hawser TMPDIR=/run/hawser
+ReadWritePaths={{ hawser_stacks_dir }}
+{% else %}
 # Hawser drives the Docker socket and compose, so it cannot drop privileges
 # or NoNewPrivileges; the filesystem is still locked down.
 NoNewPrivileges=false
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths={{ hawser_docker_socket }} {{ hawser_stacks_dir }}
+ReadWritePaths={{ hawser_socket }} {{ hawser_stacks_dir }}
+{% endif %}
 
 [Install]
 WantedBy=multi-user.target
